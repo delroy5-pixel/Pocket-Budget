@@ -1,0 +1,200 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Pocket Budget</title><link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icon-192.png"><meta name="theme-color" content="#0b6e54"><style>:root{color-scheme:light}body{margin:0}[hidden]{display:none!important}</style></head><body>
+<title>Pocket Budget</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<style>
+/* Single column: balance first, then add, breakdown, history */
+:root{--bg:#f1f5f3;--card:#fff;--fg:#14231e;--mute:#586a63;--line:#d5e0db;--accent:#0b6e54;--on:#fff;--bad:#b3362b;--font:system-ui,sans-serif;--radius:10px}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0f1714;--card:#17221e;--fg:#e6efeb;--mute:#93a79f;--line:#2b3b35;--accent:#4cc3a0;--on:#07130f;--bad:#ff8a7d;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#0f1714;--card:#17221e;--fg:#e6efeb;--mute:#93a79f;--line:#2b3b35;--accent:#4cc3a0;--on:#07130f;--bad:#ff8a7d;color-scheme:dark}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--fg);font:15px/1.45 var(--font);padding-block:20px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+main{max-width:560px;margin:auto;display:grid;gap:16px}
+h1,h2,.big{font-family:var(--font);margin:0}
+h1{font-size:20px}h2{font-size:16px}
+.row{display:flex;gap:8px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+section{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:16px;display:grid;gap:12px;min-width:0}
+.big{font-size:38px;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.mute{color:var(--mute);font-size:13px}.bad{color:var(--bad)}.in{color:var(--accent)}
+.bar{height:8px;background:var(--line);border-radius:4px;overflow:hidden}
+.bar i{display:block;height:100%;background:var(--accent)}.bar i.over{background:var(--bad)}
+input,select,button{font:inherit;color:inherit;background:var(--card);border:1px solid var(--line);border-radius:calc(var(--radius)*.7);padding:9px 10px;min-width:0}
+button{cursor:pointer}button:disabled{opacity:.5;cursor:default}
+.primary{background:var(--accent);color:var(--on);border-color:var(--accent);font-weight:600}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+form{display:grid;grid-template-columns:1fr 1fr;gap:8px}.wide{grid-column:1/-1}
+label{display:grid;gap:4px;font-size:13px;color:var(--mute)}label>*{color:var(--fg);font-size:15px;width:100%}
+.seg{display:grid;grid-template-columns:1fr 1fr;gap:8px}.seg button[aria-pressed="true"]{border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent);font-weight:600}
+ul{list-style:none;margin:0;padding:0}li{display:flex;gap:10px;align-items:center;padding:9px 0;border-top:1px solid var(--line)}
+li div{flex:1;min-width:0;overflow-wrap:anywhere}li b{font-variant-numeric:tabular-nums;font-weight:600}
+li button{padding:4px 9px;font-size:13px}
+.cat{display:grid;gap:4px}
+summary{cursor:pointer;font-weight:700}details[open]>div{display:grid;gap:12px;margin-top:12px}
+input[type=color]{height:42px;padding:4px}.two{display:grid;grid-template-columns:1fr 1fr;gap:8px}.chk{display:flex;gap:8px;align-items:center}.chk input{width:auto}
+</style>
+<main>
+ <header class="row"><h1 id="title">Pocket Budget</h1>
+  <div class="row"><button id="prev" aria-label="Previous month">‹</button><strong id="month"></strong><button id="next" aria-label="Next month">›</button></div></header>
+ <div class="mute" id="status" role="status">Loading your entries…</div>
+ <section id="sumSec">
+  <div><div class="mute" id="leftLabel">Balance this month</div><div class="big" id="left">–</div></div>
+  <div class="bar" id="limitBar" hidden><i></i></div>
+  <div class="row mute"><span id="inc"></span><span id="out"></span></div>
+  <div class="row">
+   <label>Monthly spending limit<input id="limit" type="number" min="0" step="0.01" inputmode="decimal" placeholder="Not set"></label>
+   <label>Currency<select id="cur"><option>USD</option><option>CNY</option><option>EUR</option><option>ZAR</option><option>ZWG</option><option>GBP</option></select></label>
+  </div>
+ </section>
+ <section id="addSec"><h2>Add an entry</h2>
+  <div class="seg"><button type="button" id="tExp" aria-pressed="true">Expense</button><button type="button" id="tInc" aria-pressed="false">Income</button></div>
+  <form id="form">
+   <label>Amount<input id="amt" type="number" min="0.01" step="0.01" inputmode="decimal" required></label>
+   <label>Category<select id="catSel"></select></label>
+   <label>Date<input id="date" type="date" required></label>
+   <label>Note (optional)<input id="note" maxlength="80"></label>
+   <button class="primary wide" id="add">Add expense</button>
+  </form>
+ </section>
+ <section id="catSec"><h2>Where it went</h2><div id="cats" style="display:grid;gap:12px"></div></section>
+ <section id="histSec"><div class="row"><h2>History</h2><button id="csv" hidden>Export CSV</button></div><ul id="list"></ul></section>
+ <section><details><summary>Customise and back up</summary><div>
+  <label>App name<input id="name" maxlength="30" placeholder="Pocket Budget"></label>
+  <div class="two">
+   <label>Accent colour<input type="color" id="c_accent"></label><label>Background<input type="color" id="c_bg"></label>
+   <label>Boxes<input type="color" id="c_card"></label><label>Text<input type="color" id="c_fg"></label>
+   <label>Font<select id="font"><option value="sans">Clean</option><option value="serif">Serif</option><option value="round">Rounded</option><option value="mono">Typewriter</option></select></label>
+   <label>Text size<select id="size"><option value="0.9">Small</option><option value="1">Normal</option><option value="1.15">Large</option></select></label>
+   <label>Corners<select id="radius"><option value="0">Square</option><option value="10">Soft</option><option value="20">Round</option></select></label>
+  </div>
+  <label class="chk"><input type="checkbox" id="addFirst">Put "Add an entry" at the top</label>
+  <label class="chk"><input type="checkbox" id="showCats">Show "Where it went"</label>
+  <label class="chk"><input type="checkbox" id="showHist">Show history</label>
+  <button type="button" id="reset">Reset the look</button>
+  <div class="two"><button type="button" id="backup">Save backup</button><button type="button" id="restore">Restore backup</button></div>
+  <input type="file" id="file" accept=".json,application/json" hidden>
+ </div></details></section>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+const CATS={expense:["Food","Rent","Transport","School","Phone & data","Health","Fun","Savings","Other"],income:["Allowance","Salary","Side work","Gift","Other"]};
+const pad=n=>String(n).padStart(2,"0");
+const today=()=>{const d=new Date();return `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`};
+const FONTS={sans:"system-ui,sans-serif",serif:"Georgia,'Times New Roman',serif",round:"ui-rounded,'Nunito','Comic Sans MS',system-ui,sans-serif",mono:"ui-monospace,'Courier New',monospace"};
+const LOOK={name:"",accent:"",bg:"",card:"",fg:"",font:"sans",size:"1",radius:"10",addFirst:false,showCats:true,showHist:true};
+const COLORS=["accent","bg","card","fg"],CHECKS=["addFirst","showCats","showHist"],PICKS=["font","size","radius"];
+const hex=v=>/^#[0-9a-f]{6}$/i.test(v);
+function applyLook(){
+ const root=document.documentElement,st=root.style,s={...LOOK,...settings};
+ for(const k of COLORS)hex(s[k])?st.setProperty("--"+k,s[k]):st.removeProperty("--"+k);
+ if(hex(s.accent)){const n=parseInt(s.accent.slice(1),16);st.setProperty("--on",(n>>16)*.3+(n>>8&255)*.59+(n&255)*.11>140?"#000":"#fff")}else st.removeProperty("--on");
+ st.setProperty("--font",FONTS[s.font]||FONTS.sans);st.setProperty("--radius",(Number(s.radius)||0)+"px");
+ document.body.style.zoom=Number(s.size)||1;
+ $("title").textContent=s.name||"Pocket Budget";
+ $("addSec").style.order=s.addFirst?-1:0;
+ document.querySelector("header").style.order=-2;$("status").style.order=-2;
+ $("catSec").hidden=!s.showCats;$("histSec").hidden=!s.showHist;
+ for(const k of COLORS){const v=hex(s[k])?s[k]:getComputedStyle(root).getPropertyValue("--"+k).trim();$("c_"+k).value=v.length===4?"#"+[...v.slice(1)].map(c=>c+c).join(""):v}
+ for(const k of PICKS)$(k).value=s[k];
+ for(const k of CHECKS)$(k).checked=s[k];
+ if(document.activeElement!==$("name"))$("name").value=s.name;
+}
+let view=today().slice(0,7),type="expense",entries=[],settings={currency:"USD",limit:0},ready=false,dateEdited=false,store,dl,armed=null;
+const money=c=>new Intl.NumberFormat(undefined,{style:"currency",currency:settings.currency}).format(c/100);
+const el=(t,txt,cls)=>{const e=document.createElement(t);if(txt!=null)e.textContent=txt;if(cls)e.className=cls;return e};
+function render(){
+ const [y,m]=view.split("-");$("month").textContent=new Date(y,m-1).toLocaleString(undefined,{month:"short",year:"numeric"});
+ for(const i of ["add","limit","cur","backup","restore","reset","name",...PICKS,...CHECKS,...COLORS.map(k=>"c_"+k)])$(i).disabled=!ready;
+ if(!ready)return;
+ applyLook();
+ const rows=entries.filter(e=>e.date.startsWith(view)).sort((a,b)=>b.date.localeCompare(a.date)||b.at-a.at);
+ const sum=t=>rows.filter(e=>e.type===t).reduce((s,e)=>s+e.cents,0);
+ const inc=sum("income"),out=sum("expense"),lim=settings.limit;
+ const left=lim?lim-out:inc-out;
+ $("leftLabel").textContent=lim?(left<0?"Over your limit":"Left to spend"):"Balance this month";
+ $("left").textContent=money(lim?Math.abs(left):left);$("left").classList.toggle("bad",left<0);
+ $("limitBar").hidden=!lim;
+ if(lim){const i=$("limitBar").firstChild;i.style.width=Math.min(100,out/lim*100)+"%";i.className=out>lim?"over":""}
+ $("inc").textContent="Income "+money(inc);$("out").textContent="Spent "+money(out);
+ if(document.activeElement!==$("limit"))$("limit").value=lim?lim/100:"";
+ $("cur").value=settings.currency;
+ const by={};rows.filter(e=>e.type==="expense").forEach(e=>by[e.category]=(by[e.category]||0)+e.cents);
+ $("cats").replaceChildren(...Object.entries(by).sort((a,b)=>b[1]-a[1]).map(([k,v])=>{
+  const d=el("div",null,"cat"),h=el("div",null,"row"),b=el("div",null,"bar"),i=el("i");
+  h.append(el("span",k),el("span",`${money(v)} · ${Math.round(v/out*100)}%`,"mute"));i.style.width=v/out*100+"%";b.append(i);d.append(h,b);return d}));
+ if(!out)$("cats").append(el("div","Add an expense to see your spending by category.","mute"));
+ $("list").replaceChildren(...rows.map(e=>{
+  const li=el("li"),d=el("div"),x=el("button",armed===e.id?"Confirm":"Delete",armed===e.id?"bad":"");
+  d.append(el("span",e.category+(e.note?" · "+e.note:"")),el("br"),el("span",e.date,"mute"));
+  x.onclick=()=>{if(armed!==e.id){armed=e.id;render();return}armed=null;save(()=>store.remove(e.id))};
+  li.append(d,el("b",(e.type==="income"?"+":"−")+money(e.cents),e.type==="income"?"in":""),x);return li}));
+ if(!rows.length)$("list").append(el("li","No entries for this month yet. Add your first one above.","mute"));
+ $("csv").hidden=!entries.length;
+}
+async function save(fn){try{await fn()}catch(e){$("status").textContent="That change was not saved. Check your connection and try again."}render()}
+function setType(t){type=t;$("tExp").setAttribute("aria-pressed",t==="expense");$("tInc").setAttribute("aria-pressed",t==="income");$("add").textContent="Add "+t;$("catSel").replaceChildren(...CATS[t].map(c=>el("option",c)))}
+$("tExp").onclick=()=>setType("expense");$("tInc").onclick=()=>setType("income");
+$("date").value=today();$("date").oninput=()=>dateEdited=true;
+$("form").onsubmit=ev=>{ev.preventDefault();if(!ready)return;
+ const cents=Math.round(parseFloat($("amt").value)*100);if(!(cents>0))return;
+ const e={type,cents,category:$("catSel").value,date:dateEdited?$("date").value:today(),note:$("note").value.trim(),at:Date.now()};
+ const id="e"+e.at+Math.random().toString(36).slice(2,7);
+ view=e.date.slice(0,7);$("amt").value="";$("note").value="";save(()=>store.put(id,e))};
+const change=patch=>{if(!ready)return;settings={...settings,...patch};render();save(()=>store.put("settings",settings))};
+$("limit").onchange=()=>change({limit:Math.max(0,Math.round(parseFloat($("limit").value||0)*100))});
+$("cur").onchange=()=>change({currency:$("cur").value});
+$("name").onchange=()=>change({name:$("name").value.trim()});
+for(const k of COLORS){const i=$("c_"+k);i.oninput=()=>document.documentElement.style.setProperty("--"+k,i.value);i.onchange=()=>change({[k]:i.value})}
+for(const k of PICKS)$(k).onchange=()=>change({[k]:$(k).value});
+for(const k of CHECKS)$(k).onchange=()=>change({[k]:$(k).checked});
+$("reset").onclick=()=>change({...LOOK});
+async function saveFile(filename,data){
+ try{
+  if(dl){await dl.save({filename,data});return}
+  const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([data]));a.download=filename;a.click();
+ }catch(e){$("status").textContent="The file was not saved."}
+}
+$("backup").onclick=()=>saveFile("budget-backup.json",JSON.stringify({settings,entries}));
+$("restore").onclick=()=>$("file").click();
+$("file").onchange=async()=>{
+ const f=$("file").files[0];$("file").value="";if(!f||!ready)return;
+ try{
+  const d=JSON.parse(await f.text());
+  const good=d.entries.filter(e=>/^[\w-]+$/.test(e.id)&&e.id!=="settings"&&/^\d{4}-\d{2}-\d{2}$/.test(e.date)&&Number.isInteger(e.cents)&&e.cents>0&&CATS[e.type]);
+  for(const {id,...e} of good)await store.put(id,{type:e.type,cents:e.cents,category:String(e.category),date:e.date,note:String(e.note||""),at:Number(e.at)||0});
+  const n={...settings};for(const k in {currency:"",limit:0,...LOOK})if(d.settings&&k in d.settings)n[k]=d.settings[k];
+  if(![...$("cur").options].some(o=>o.value===n.currency))n.currency="USD";
+  n.limit=Number(n.limit)||0;n.name=String(n.name||"");
+  settings=n;await store.put("settings",n);render();
+  $("status").textContent=`Restored ${good.length} entries.`;
+ }catch(e){$("status").textContent="That file could not be restored. Choose a budget-backup.json file."}
+};
+const shift=n=>{const [y,m]=view.split("-").map(Number),d=new Date(y,m-1+n);view=`${d.getFullYear()}-${pad(d.getMonth()+1)}`;armed=null;render()};
+$("prev").onclick=()=>shift(-1);$("next").onclick=()=>shift(1);
+$("csv").onclick=async()=>{const q=s=>{s=String(s);if(/^[=+\-@]/.test(s))s="'"+s;return `"${s.replace(/"/g,'""')}"`};
+ const text=["date,type,category,amount,currency,note",...entries.map(e=>[e.date,e.type,e.category,(e.cents/100).toFixed(2),settings.currency,e.note].map(q).join(","))].join("\n");
+ saveFile("budget.csv",text)};
+function take(docs){entries=[];for(const [id,d] of docs){if(id==="settings")settings={...settings,...d};else entries.push({...d,id})}ready=true;render()}
+function useLocal(){
+ const KEY="pocket-budget";let data={};try{data=JSON.parse(localStorage.getItem(KEY))||{}}catch(e){}
+ const flush=()=>{take(Object.entries(data));try{localStorage.setItem(KEY,JSON.stringify(data))}catch(e){$("status").textContent="This browser is blocking storage, so entries will be lost when you close the page."}};
+ store={put:async(id,d)=>{data[id]=d;flush()},remove:async id=>{delete data[id];flush()}};
+ $("status").textContent="Saved automatically on this device.";
+ if(navigator.storage&&navigator.storage.persist)navigator.storage.persist().catch(()=>{});take(Object.entries(data));
+}
+async function start(){
+ setType("expense");render();
+ if(!window.claude){useLocal();return}
+ claude.use("downloads").then(d=>{dl=d;render()});
+ const [db,user]=await Promise.all([claude.use("db"),claude.use("user")]);
+ const uid=db&&user?await user.id():null;
+ if(!uid){useLocal();return}
+ const col=db.collection("data/users/"+uid);
+ store={put:(id,d)=>col.doc(id).set(d),remove:id=>col.doc(id).delete()};
+ const slow=setTimeout(()=>$("status").textContent="Still loading. Check your connection.",10000);
+ col.onSnapshot(s=>{clearTimeout(slow);$("status").textContent="Saved privately to your account.";take(s.docs.map(d=>[d.id,d.data()]))},
+  ()=>{clearTimeout(slow);$("status").textContent="Your entries could not be loaded. Reopen the page to try again."});
+}
+start();
+if("serviceWorker" in navigator&&location.protocol!=="file:")navigator.serviceWorker.register("sw.js");
+</script>
+</body></html>
